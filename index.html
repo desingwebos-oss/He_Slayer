@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","./js/SaveSystem.js":"./js/SaveSystem.js?v=5.1","./js/UIManager.js":"./js/UIManager.js?v=5.1","./js/AudioEngine.js":"./js/AudioEngine.js?v=5.1","./js/PlayerController.js":"./js/PlayerController.js?v=5.1","./js/DemogorgonAI.js":"./js/DemogorgonAI.js?v=5.1","./js/LevelManager.js":"./js/LevelManager.js?v=5.1","./js/MobileControls.js":"./js/MobileControls.js?v=5.1","./js/PlasmaWeapon.js":"./js/PlasmaWeapon.js?v=5.1","./js/HelenaCharacter.js":"./js/HelenaCharacter.js?v=5.1","./js/Textures.js":"./js/Textures.js?v=5.1","./js/BloodFX.js":"./js/BloodFX.js?v=5.1","./js/levels/Level1_Mansion.js":"./js/levels/Level1_Mansion.js?v=5.1","./js/levels/Level2_Escuela.js":"./js/levels/Level2_Escuela.js?v=5.1","./js/levels/Level3_Hospital.js":"./js/levels/Level3_Hospital.js?v=5.1","./js/levels/Level4_Pueblo.js":"./js/levels/Level4_Pueblo.js?v=5.1"}}
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","./js/SaveSystem.js":"./js/SaveSystem.js?v=5.1","./js/UIManager.js":"./js/UIManager.js?v=5.1","./js/AudioEngine.js":"./js/AudioEngine.js?v=5.1","./js/PlayerController.js":"./js/PlayerController.js?v=5.1","./js/DemogorgonAI.js":"./js/DemogorgonAI.js?v=5.1","./js/LevelManager.js":"./js/LevelManager.js?v=5.1","./js/MobileControls.js":"./js/MobileControls.js?v=5.1","./js/PlasmaWeapon.js":"./js/PlasmaWeapon.js?v=5.2","./js/HelenaCharacter.js":"./js/HelenaCharacter.js?v=5.1","./js/Textures.js":"./js/Textures.js?v=5.1","./js/BloodFX.js":"./js/BloodFX.js?v=5.1","./js/levels/Level1_Mansion.js":"./js/levels/Level1_Mansion.js?v=5.1","./js/levels/Level2_Escuela.js":"./js/levels/Level2_Escuela.js?v=5.1","./js/levels/Level3_Hospital.js":"./js/levels/Level3_Hospital.js?v=5.1","./js/levels/Level4_Pueblo.js":"./js/levels/Level4_Pueblo.js?v=5.1"}}
 </script>
 
 <style>
@@ -75,6 +75,7 @@ document.addEventListener('DOMContentLoaded', function(){
       <button class="btn btn-play" id="btnPlay" onclick="window.showScreen('introLevel')">▶ JUGAR • NIVEL 1</button>
       <button class="btn btn-white" id="btnLevels2" onclick="window.showScreen('levels')">🗺️ NIVELES</button>
       <button class="btn btn-dark" id="btnHow" onclick="window.showScreen('how')">ⓘ CÓMO JUGAR</button>
+      <button class="btn btn-white" onclick="location.href='ar.html'">📍 MODO CALLE (BETA)</button>
       <button class="btn btn-dark" id="btnFullHome" onclick="try{document.documentElement.requestFullscreen()}catch(e){}">⛶ FULLSCREEN</button>
     </div>
     <div style="margin-top:12px;display:flex;gap:12px;flex-wrap:wrap" class="small"><span>⭐ <b id="totalStars">0 / 12</b></span><span>🗺️ <b id="lvlUnlocked">1 de 4</b></span></div>

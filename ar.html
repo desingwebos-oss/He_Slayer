@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<title>HELENA • Modo Calle (beta)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<style>
+ html,body{margin:0;height:100%;background:#0b0716;color:#fff;font-family:system-ui,sans-serif;overflow:hidden}
+ #map{position:absolute;inset:0}
+ .hud{position:absolute;z-index:1000;left:0;right:0;pointer-events:none;padding:env(safe-area-inset-top,0) 10px 0}
+ #top{top:0;display:flex;gap:8px;flex-wrap:wrap;padding-top:8px}
+ .pill{background:rgba(0,0,0,.78);border:1px solid #00e5ff;border-radius:999px;padding:6px 12px;font-weight:800;font-size:13px}
+ #alert{top:56px;text-align:center;font-weight:900;font-size:16px;display:none}
+ #alert span{background:rgba(170,0,0,.88);border:1px solid #ff5555;border-radius:12px;padding:8px 14px;display:inline-block}
+ #bottom{bottom:0;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding-bottom:calc(env(safe-area-inset-bottom,0) + 12px);pointer-events:auto}
+ button{font:inherit;font-weight:900;border:0;border-radius:14px;padding:14px 16px;color:#fff;background:#6d28d9;min-width:96px}
+ button.gold{background:#d4a017;color:#111} button.ghost{background:#222}
+ button:disabled{opacity:.4}
+ #msg{position:absolute;inset:0;z-index:2000;background:rgba(5,3,12,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:12px}
+ #msg p{max-width:420px;margin:0;color:#cfd3e6;font-size:14px;line-height:1.45}
+ .em{font-size:26px;line-height:1;text-align:center;filter:drop-shadow(0 0 4px #000)}
+ .me{width:18px;height:18px;border-radius:50%;background:#00e5ff;border:3px solid #fff;box-shadow:0 0 14px #00e5ff}
+ #arRoot{position:fixed;inset:0;z-index:3000;display:none;background:#000}
+ #arVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+ #arCanvas{position:absolute;inset:0;width:100%;height:100%}
+ #arHud{position:absolute;inset:0;display:none;pointer-events:none;color:#fff;font-weight:800}
+ #arHud .row{position:absolute;left:0;right:0;top:env(safe-area-inset-top,0);padding:8px;display:flex;gap:8px;flex-wrap:wrap}
+ #arHud .pill{pointer-events:auto}
+ #arCross{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border:2px solid #00ffcc;border-radius:50%;box-shadow:0 0 8px #00ffcc}
+ #arCross:after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;background:#00ffcc;border-radius:50%}
+ #arArrow{position:absolute;left:50%;top:92px;margin-left:-22px;font-size:44px;line-height:44px;width:44px;text-align:center;color:#ff4444;text-shadow:0 0 8px #000}
+ #arStatus{position:absolute;left:0;right:0;top:140px;text-align:center;font-size:15px;padding:0 12px;text-shadow:0 0 6px #000}
+ #arVig{position:absolute;inset:0;opacity:0;transition:opacity .4s;background:radial-gradient(circle,rgba(0,0,0,0) 30%,rgba(0,20,10,.75) 100%)}
+ #arGunWrap{position:absolute;right:0;bottom:0;width:min(62vw,460px);transition:transform .08s ease-out;pointer-events:none}
+ #arGunWrap.kick{transform:translate(10px,14px) rotate(1.5deg)}
+ #arGun{width:100%;display:block;filter:drop-shadow(0 0 6px rgba(0,0,0,.6))}
+ #arFlash{position:absolute;right:-8%;bottom:0;width:45%;aspect-ratio:1;background:radial-gradient(circle,#fff 0,#00ffff 25%,rgba(0,255,255,0) 65%);opacity:0}
+ #arBtns{position:absolute;left:0;right:0;bottom:0;padding:8px 8px calc(env(safe-area-inset-bottom,0) + 12px);display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+ .arBtn{pointer-events:auto;touch-action:none}
+ label{pointer-events:auto;font-size:12px}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="hud" id="top">
+  <span class="pill">❤️ <b id="hp">100</b></span>
+  <span class="pill">🔋 <b id="ammo">30</b></span>
+  <span class="pill">🔑 <b id="keys">0</b></span>
+  <span class="pill">☠️ <b id="score">0</b></span>
+  <span class="pill" id="gps">GPS…</span>
+</div>
+<div class="hud" id="alert"><span id="alertTxt"></span></div>
+<div class="hud" id="bottom">
+  <button id="btnShoot" class="gold">🔫 Disparar</button>
+  <button id="btnAR" class="ghost">👁️ AR cámara</button>
+  <button id="btnXR" class="ghost" style="display:none">🧱 AR + planos</button>
+  <button id="btnCenter" class="ghost">🎯 Centrar</button>
+  <label class="pill"><input type="checkbox" id="chkTest"> Modo prueba (toca el mapa)</label>
+</div>
+<div id="msg">
+  <div style="font-size:56px">👹</div>
+  <h2 style="margin:0">Modo Calle (beta)</h2>
+  <p>Los monstruos avanzan por las calles reales hacia ti. Camina para recoger objetos (🔋 munición, ❤️ botiquín, 🔑 llaves) y dispara a los que se acerquen.</p>
+  <p><b>⚠️ Seguridad:</b> mira por dónde caminas, no cruces la calle viendo el celular y no entres a propiedad privada.</p>
+  <button class="gold" id="btnStart">📍 Usar mi ubicación</button>
+  <button class="ghost" id="btnTest">🧪 Probar sin GPS</button>
+  <button class="ghost" onclick="location.href='index.html'">← Volver</button>
+</div>
+<div id="arRoot">
+  <video id="arVideo" playsinline muted autoplay></video>
+  <canvas id="arCanvas"></canvas>
+  <div id="arHud">
+    <div id="arVig"></div><div id="arCross"></div><div id="arArrow">▲</div><div id="arStatus"></div>
+    <div class="row"><span class="pill">❤️ <b id="arHp">100</b></span><span class="pill">🔋 <b id="arAmmo">30</b></span><span class="pill">🔑 <b id="arKeys">0</b></span><span class="pill">☠️ <b id="arScore">0</b></span><span class="pill" id="arDist">👹</span><span class="pill" id="arStamina"></span></div>
+    <div id="arGunWrap"><img id="arGun" src="assets/arma.png" alt="" draggable="false"><div id="arFlash"></div></div>
+    <div id="arBtns">
+      <button class="arBtn gold" id="arShoot">🔫 Disparar</button>
+      <button class="arBtn" id="arHide">🌿 Esconderse (mantén)</button>
+      <button class="arBtn ghost" id="arCalib">🧭 Calibrar</button>
+      <button class="arBtn ghost" id="arExit">✖ Salir</button>
+    </div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script type="module" src="js/ar/CalleMode.js?v=1"></script>
+</body>
+</html>

@@ -7,6 +7,7 @@ export class PlasmaWeapon {
     this.energy=100; this.cooldown=0; this.damage=14;
     this.beam=null; this.muzzle=null;
     this.buildViewModel();
+    this.buildGunImage();
   }
   buildViewModel(){
     const g=new THREE.Group();
@@ -27,7 +28,19 @@ export class PlasmaWeapon {
     this.muzzleLight=new THREE.PointLight(0x00ffff, 0, 16);
     this.scene.add(this.muzzleLight);
   }
-  setFirstPerson(v){ this.fp=v; if(this.group) this.group.visible=v; }
+  buildGunImage(){
+    if(typeof document==='undefined') return;
+    let el=document.getElementById('gunImg');
+    if(!el){
+      el=document.createElement('img'); el.id='gunImg'; el.src='assets/arma.png'; el.alt=''; el.draggable=false;
+      const cv=document.getElementById('gameCanvas'); const parent=cv?cv.parentNode:document.body; parent.insertBefore(el,cv?cv.nextSibling:null);
+      const st=document.createElement('style');
+      st.textContent='#gunImg{position:fixed;right:0;bottom:0;width:min(62vw,460px);pointer-events:none;z-index:6;display:none;transition:transform .08s ease-out;filter:drop-shadow(0 0 6px rgba(0,0,0,.6))}#gunImg.kick{transform:translate(10px,14px) rotate(1.5deg)}#gameCanvas[style*="display: none"]~#gunImg,#gameCanvas[style*="display:none"]~#gunImg{display:none!important}';
+      document.head.appendChild(st);
+    }
+    this.gunEl=el;
+  }
+  setFirstPerson(v){ this.fp=v; if(this.group) this.group.visible=false; if(this.gunEl) this.gunEl.style.display=v?'block':'none'; }
   canShoot(){ return this.cooldown<=0 && this.energy>=8; }
   shoot(camOrMonster, pos, monster){
     // Compat: main.js llama shoot(camera, pos, monster) ; otros llaman shoot(monster)
@@ -37,6 +50,7 @@ export class PlasmaWeapon {
     this.cooldown=0.35; this.energy=Math.max(0,this.energy-8);
     if(this.audio && this.audio.plasma) this.audio.plasma();
     if(this.group){ this.group.position.z=-0.38; this.group.rotation.x=-0.22; setTimeout(()=>{ if(this.group){ this.group.position.z=-0.55; this.group.rotation.x=0; } },90); }
+    if(this.gunEl){ this.gunEl.classList.add('kick'); setTimeout(()=>{ if(this.gunEl) this.gunEl.classList.remove('kick'); },90); }
     if(this.core){ this.core.scale.setScalar(2.0); setTimeout(()=>{ if(this.core) this.core.scale.setScalar(1); },120); }
     const dir=new THREE.Vector3(); this.camera.getWorldDirection(dir);
     const origin=this.camera.position.clone();
