@@ -41,22 +41,41 @@
  .arBtn{pointer-events:auto;touch-action:none}
  .dark-tiles{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.7)}
  label{pointer-events:auto;font-size:12px}
+ #vsPanel{position:absolute;inset:0;z-index:3500;background:rgba(5,3,12,.95);display:none;align-items:center;justify-content:center;padding:16px;overflow:auto}
+ .vsbox{width:min(420px,100%);display:flex;flex-direction:column;gap:10px;text-align:center;align-items:stretch}
+ .vsbox h2{margin:0}.vsbox p{margin:0;color:#cfd3e6;font-size:14px;line-height:1.4}
+ .vsbox input,.vsbox select{font:inherit;font-weight:800;padding:12px;border-radius:12px;border:1px solid #6d28d9;background:#15102a;color:#fff;text-align:center;min-width:0}
+ .vsrow{display:flex;gap:8px;justify-content:center;align-items:center}.vsrow input{flex:1}
+ .sws{display:flex;gap:10px;justify-content:center}.sw{width:30px;height:30px;border-radius:50%;border:3px solid transparent}.sw.on{border-color:#fff;box-shadow:0 0 10px #fff}
+ .code{font-size:34px;letter-spacing:6px;color:#ffd60a}.err{color:#ff7b7b;font-size:13px;min-height:16px}
+ .plist{display:flex;flex-direction:column;gap:6px;max-height:34vh;overflow:auto}
+ .prow{display:flex;align-items:center;gap:8px;background:#15102a;border-radius:10px;padding:8px 10px;text-align:left;font-weight:700}
+ .prow i{width:14px;height:14px;border-radius:50%;flex:none}.prow .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.prow small{color:#9aa0c0;font-weight:600}
+ .foe{width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 8px #000;position:relative}
+ .foe b{position:absolute;left:16px;top:-3px;font-size:11px;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000;white-space:nowrap}
+ #arHurt{position:absolute;inset:0;opacity:0;transition:opacity .25s;background:radial-gradient(circle,rgba(255,0,40,0) 40%,rgba(255,0,40,.6) 100%)}
+ #arLock{position:absolute;left:0;right:0;top:calc(50% + 30px);text-align:center;font-size:15px;text-shadow:0 0 6px #000}
+ #arVsBoard{position:absolute;right:8px;top:calc(env(safe-area-inset-top,0) + 52px);font-size:12px;background:rgba(0,0,0,.55);border-radius:10px;padding:6px 8px;display:none;min-width:90px}
+ #arVsBoard i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
 </style>
 </head>
 <body>
 <div id="map"></div>
+<div id="vsPanel"></div>
 <div class="hud" id="top">
   <span class="pill">❤️ <b id="hp">100</b></span>
   <span class="pill">🔋 <b id="ammo">30</b></span>
   <span class="pill">🔑 <b id="keys">0</b></span>
   <span class="pill">☠️ <b id="score">0</b></span>
   <span class="pill" id="gps">GPS…</span>
+  <span class="pill" id="vsPill" style="display:none"></span>
 </div>
 <div class="hud" id="alert"><span id="alertTxt"></span></div>
 <div class="hud" id="bottom">
   <button id="btnShoot" class="gold">🔫 Disparar</button>
   <button id="btnAR" class="ghost">👁️ AR cámara</button>
   <button id="btnXR" class="ghost" style="display:none">🧱 AR + planos</button>
+  <button id="btnVsBoard" class="ghost" style="display:none">🏆 Marcador</button>
   <button id="btnCenter" class="ghost">🎯 Centrar</button>
   <label class="pill"><input type="checkbox" id="chkTest"> Modo prueba (toca el mapa)</label>
 </div>
@@ -65,16 +84,19 @@
   <h2 style="margin:0">Modo Calle (beta)</h2>
   <p>Los monstruos avanzan por las calles reales hacia ti. Camina para recoger objetos (🔋 munición, ❤️ botiquín, 🔑 llaves) y dispara a los que se acerquen.</p>
   <p><b>⚠️ Seguridad:</b> mira por dónde caminas, no cruces la calle viendo el celular y no entres a propiedad privada.</p>
+  <p id="invite" style="display:none;color:#ffd60a"></p>
   <button class="gold" id="btnStart">📍 Usar mi ubicación</button>
+  <button class="gold" id="btnVs" style="background:#e11d48;color:#fff">⚔️ Versus con amigos</button>
   <button class="ghost" id="btnTest">🧪 Probar sin GPS</button>
+  <button class="ghost" id="btnVsTest">🧪 Versus sin GPS (prueba)</button>
   <button class="ghost" onclick="location.href='index.html'">← Volver</button>
 </div>
 <div id="arRoot">
   <video id="arVideo" playsinline muted autoplay></video>
   <canvas id="arCanvas"></canvas>
   <div id="arHud">
-    <div id="arVig"></div><div id="arCross"></div><div id="arArrow">▲</div><div id="arStatus"></div>
-    <div class="row"><span class="pill">❤️ <b id="arHp">100</b></span><span class="pill">🔋 <b id="arAmmo">30</b></span><span class="pill">🔑 <b id="arKeys">0</b></span><span class="pill">☠️ <b id="arScore">0</b></span><span class="pill" id="arDist">👹</span><span class="pill" id="arStamina"></span></div>
+    <div id="arVig"></div><div id="arHurt"></div><div id="arLock"></div><div id="arVsBoard"></div><div id="arCross"></div><div id="arArrow">▲</div><div id="arStatus"></div>
+    <div class="row"><span class="pill">❤️ <b id="arHp">100</b></span><span class="pill">🔋 <b id="arAmmo">30</b></span><span class="pill">🔑 <b id="arKeys">0</b></span><span class="pill">☠️ <b id="arScore">0</b></span><span class="pill" id="arDist">👹</span><span class="pill" id="arStamina"></span><span class="pill" id="arVsPill" style="display:none"></span></div>
     <div id="arGunWrap"><img id="arGun" src="assets/arma.png" alt="" draggable="false"><div id="arFlash"></div></div>
     <div id="arBtns">
       <button class="arBtn gold" id="arShoot">🔫 Disparar</button>
@@ -85,6 +107,6 @@
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<script type="module" src="js/ar/CalleMode.js?v=2"></script>
+<script type="module" src="js/ar/CalleMode.js?v=3"></script>
 </body>
 </html>

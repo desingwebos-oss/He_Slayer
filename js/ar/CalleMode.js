@@ -20,7 +20,7 @@ const emoji=(e)=>L.divIcon({className:'',html:`<div class="em">${e}</div>`,iconS
 
 // ---------- Estado ----------
 const S={ me:null, hp:100, ammo:30, keys:0, score:0, over:false, test:false, target:null,
-  hidden:false, hiddenReq:false, revealT:0, graph:null, monsters:[], items:[], meMarker:null, accCircle:null, last:performance.now(), repath:0, hitCool:0, started:false };
+  acc:5, vsMode:false, versus:false, hidden:false, hiddenReq:false, revealT:0, graph:null, monsters:[], items:[], meMarker:null, accCircle:null, last:performance.now(), repath:0, hitCool:0, started:false };
 
 // ---------- Red de calles (Overpass) ----------
 async function loadGraph(c){
@@ -76,6 +76,8 @@ function tick(now){
   const dt=Math.min(0.25,(now-S.last)/1000); S.last=now;
   if(S.started&&!S.over){
     if(S.test&&S.target){ if(moveToward(S.me,S.target,9*dt)) S.target=null; updateMe(); }
+  }
+  if(S.started&&!S.over&&!S.versus){
     S.revealT=Math.max(0,S.revealT-dt); S.hidden=S.hiddenReq&&S.revealT<=0;
     S.repath-=dt; if(S.repath<=0){ planPaths(); S.repath=3; }
     let nearest=1e9; const mul=S.hidden?0.2:1;
@@ -99,7 +101,7 @@ function tick(now){
 function collect(it){ map.removeLayer(it.marker); S.items=S.items.filter(x=>x!==it);
   if(it.type==='ammo') S.ammo+=12; else if(it.type==='med') S.hp=Math.min(100,S.hp+30); else S.keys++;
   if(navigator.vibrate) navigator.vibrate(60); hud(); spawnItem(); }
-function shoot(){ if(S.over||S.ammo<=0) return; S.revealT=3; let t=null,bd=1e9;
+function shoot(){ if(S.versus){ if(vs&&S.test) vs.fireNearest(); return; } if(S.over||S.ammo<=0) return; S.revealT=3; let t=null,bd=1e9;
   for(const m of S.monsters){ const d=dist(m,S.me); if(d<bd){bd=d;t=m;} }
   S.ammo--; if(navigator.vibrate) navigator.vibrate(40);
   if(t&&bd<=CFG.shootDist){ t.hp-=25; if(t.hp<=0){ removeMonster(t); S.score++; } }
@@ -115,8 +117,9 @@ function updateMe(acc){ if(!S.meMarker){ S.meMarker=L.marker([S.me.lat,S.me.lon]
 async function begin(pos){
   S.me={lat:pos.lat,lon:pos.lon}; updateMe(); map.setView([S.me.lat,S.me.lon],18);
   $('msg').style.display='none';
-  for(let i=0;i<CFG.minMonsters;i++) spawnMonster(); for(let i=0;i<CFG.items;i++) spawnItem();
   S.started=true; S.last=performance.now(); hud();
+  if(S.vsMode){ startVersus(); return; }
+  for(let i=0;i<CFG.minMonsters;i++) spawnMonster(); for(let i=0;i<CFG.items;i++) spawnItem();
   const base=$('gps').textContent; $('gps').textContent=base+' • cargando calles…';
   loadGraph(S.me).then(g=>{
     S.graph=g; $('gps').textContent=base+(g?' • calles OK':' • sin calles (modo directo)');
@@ -126,33 +129,45 @@ async function begin(pos){
     planPaths(); });
 }
 
-$('btnStart').onclick=()=>{
+function startGPS(){
   if(!navigator.geolocation){ alert('Tu navegador no tiene GPS.'); return; }
   $('btnStart').disabled=true; $('btnStart').textContent='Buscando señal GPS…';
   let first=true;
   navigator.geolocation.watchPosition(p=>{
-    const acc=p.coords.accuracy; $('gps').textContent=`GPS ±${Math.round(acc)} m`;
+    const acc=p.coords.accuracy; S.acc=acc; $('gps').textContent=`GPS ±${Math.round(acc)} m`;
     if(S.test) return;
     const np={lat:p.coords.latitude,lon:p.coords.longitude};
     if(first){ first=false; begin(np); } else if(S.me){ S.me.lat=np.lat; S.me.lon=np.lon; updateMe(acc); }
   },err=>{ alert('No se pudo leer el GPS: '+err.message+'\nActiva la ubicación o usa "Probar sin GPS".'); $('btnStart').disabled=false; $('btnStart').textContent='📍 Usar mi ubicación'; },
   {enableHighAccuracy:true,maximumAge:1000,timeout:20000});
-};
+}
+$('btnStart').onclick=startGPS;
+$('btnVs').onclick=()=>{ S.vsMode=true; startGPS(); };
 $('btnTest').onclick=()=>{ $('chkTest').checked=true; S.test=true; $('gps').textContent='Modo prueba'; begin(TEST_START); };
+$('btnVsTest').onclick=()=>{ S.vsMode=true; $('chkTest').checked=true; S.test=true; $('gps').textContent='Modo prueba'; begin(TEST_START); };
 $('chkTest').onchange=e=>{ S.test=e.target.checked; S.target=null; };
 map.on('click',e=>{ if(S.test&&S.started) S.target={lat:e.latlng.lat,lon:e.latlng.lng}; });
 $('btnShoot').onclick=shoot;
 $('btnCenter').onclick=()=>{ if(S.me) map.setView([S.me.lat,S.me.lon],18); };
-let ar=null, arMod=null;
+let ar=null, arMod=null, vs=null;
 function toast(t){ api.toastUntil=performance.now()+2500; showAlert(t); setTimeout(()=>{ if(!S.over) showAlert(null); },2200); const a=document.getElementById('arStatus'); if(a&&document.getElementById('arRoot').style.display==='block'){ a.textContent=t; } }
 const api={ S, CFG, dist, toast, hud,
   damage(m,d){ m.hp-=d; if(m.hp<=0){ removeMonster(m); S.score++; hud(); return true; } return false; },
-  useAmmo(){ if(S.ammo<=0) return false; S.ammo--; hud(); return true; },
-  setHidden(h){ S.hiddenReq=h; }, reveal(t){ S.revealT=t; } };
+  useAmmo(){ if(S.versus) return true; if(S.ammo<=0) return false; S.ammo--; hud(); return true; },
+  setHidden(h){ S.hiddenReq=h; }, reveal(t){ S.revealT=t; }, map, lastHeading:0, closeAR(){ if(ar&&ar.active) ar.close(); } };
 async function openAR(xr){ if(!S.started){ alert('Primero inicia el juego.'); return; }
-  try{ if(!arMod) arMod=await import('./ARView.js?v=2'); if(!ar) ar=new arMod.ARView(api); await ar.open(xr); }
+  try{ if(!arMod) arMod=await import('./ARView.js?v=3'); if(!ar) ar=new arMod.ARView(api); await ar.open(xr); }
   catch(e){ console.error(e); alert('No se pudo abrir la AR: '+(e&&e.message||e)+'\nRevisa los permisos de cámara y movimiento.'); } }
 $('btnAR').onclick=()=>openAR(false);
 $('btnXR').onclick=()=>openAR(true);
 if(navigator.xr&&navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-ar').then(ok=>{ if(ok) $('btnXR').style.display='inline-block'; }).catch(()=>{});
 requestAnimationFrame(tick);
+
+// ---------- Versus (gotcha virtual entre celulares) ----------
+async function startVersus(){
+  S.versus=true; ['btnShoot'].forEach(i=>{ if(!S.test) $(i).style.display='none'; });
+  try{ const m=await import('./Versus.js?v=3'); vs=new m.Versus(api); api.V=vs; $('btnVsBoard').onclick=()=>vs.showBoard();
+    vs.open(new URLSearchParams(location.search).get('sala')||''); }
+  catch(e){ console.error(e); alert('No se pudo abrir el Versus: '+(e&&e.message||e)); } }
+(function(){ const q=new URLSearchParams(location.search), code=q.get('sala'), mode=q.get('modo');
+  if(code||mode==='versus'){ S.vsMode=true; const i=$('invite'); i.style.display='block'; i.textContent=code?`⚔️ Te invitaron a la sala ${code.toUpperCase().slice(0,5)}. Toca "Usar mi ubicación" para entrar.`:'⚔️ Modo Versus: toca "Usar mi ubicación".'; $('btnVs').style.display='none'; $('btnTest').style.display='none'; } })();

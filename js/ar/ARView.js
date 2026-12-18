@@ -17,7 +17,7 @@ const norm=a=>{ while(a>Math.PI)a-=2*Math.PI; while(a<-Math.PI)a+=2*Math.PI; ret
 
 export class ARView{
   constructor(api){ this.api=api; this.S=api.S; this.active=false; this.built=false;
-    this.mons=new Map(); this.items=new Map(); this.ori=null; this.absSeen=false;
+    this.mons=new Map(); this.items=new Map(); this.avs=new Map(); this.ori=null; this.absSeen=false;
     this.qGyro=new THREE.Quaternion(); this.qSmooth=new THREE.Quaternion(); this.haveQ=false; }
 
   _build(){ if(this.built) return; this.built=true;
@@ -59,7 +59,7 @@ export class ARView{
   async open(xr){
     this._build(); this.xr=!!xr; this.needAlign=true; this.anchorGeo=null; this.frames=0; this.lt=0; this.hideT=0; this.standY=1.5; this.stamina=100; this.holdHide=false;
     this.root.style.display='block'; this.hud.style.display='block';
-    $('arHide').style.display=xr?'none':'inline-block'; $('arCalib').style.display=xr?'inline-block':'none';
+    $('arHide').style.display=(xr||this.api.V)?'none':'inline-block'; $('arVsBoard').style.display=this.api.V?'block':'none'; $('arVsPill').style.display=this.api.V?'':'none'; ['arAmmo','arKeys','arDist','arStamina'].forEach(i=>{ const e=$(i), pl=e.closest('.pill')||e; pl.style.display=this.api.V?'none':''; }); $('arCalib').style.display=xr?'inline-block':'none';
     $('arStatus').textContent=''; this.planeMsg=false;
     try{
       await this._reqOrientation();
@@ -106,11 +106,29 @@ export class ARView{
     for(const it of S.items){ let g=this.items.get(it)||this._makeItem(it); const [x,z]=this._off(it);
       g.visible=this.api.dist(it,S.me)<120; g.position.set(x,floorY+1+0.15*Math.sin(tt/400),z); g.rotation.y+=dt*2; }
     for(const [it,g] of [...this.items]) if(!S.items.includes(it)){ this.geo.remove(g); this.items.delete(it); }
+    if(this.api.V) this._syncPlayers(dt,floorY,k);
   }
+
+  // ---- jugadores (versus) ----
+  _label(av,p){ const key=p.name+'|'+Math.round(p.hp/25)+'|'+p.color; if(av.key===key) return; av.key=key; const c=av.cv, x=c.getContext('2d'); x.clearRect(0,0,256,96);
+    x.fillStyle='rgba(0,0,0,.6)'; x.beginPath(); x.roundRect(4,4,248,88,18); x.fill(); x.strokeStyle=p.color; x.lineWidth=4; x.stroke();
+    x.fillStyle='#fff'; x.font='bold 34px system-ui,sans-serif'; x.textAlign='center'; x.fillText(p.name,128,44,230);
+    x.fillStyle='#333'; x.fillRect(28,58,200,16); x.fillStyle=p.hp>50?'#32d74b':p.hp>25?'#ffd60a':'#ff3b30'; x.fillRect(28,58,200*Math.max(0,Math.min(100,p.hp))/100,16); av.tex.needsUpdate=true; }
+  _makeAvatar(p){ const col=new THREE.Color(p.color), g=new THREE.Group();
+    const body=new THREE.Mesh(new THREE.CapsuleGeometry(0.28,1.0,4,10),new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:.5,transparent:true,opacity:.5,depthTest:false})); body.position.y=0.8; body.renderOrder=2; g.add(body);
+    const cv=document.createElement('canvas'); cv.width=256; cv.height=96; const tex=new THREE.CanvasTexture(cv);
+    const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false,sizeAttenuation:false})); sp.scale.set(0.26,0.0975,1); sp.position.y=2.0; sp.renderOrder=3; g.add(sp);
+    const av={g,body,sp,cv,tex,key:null,init:false}; this.geo.add(g); this.avs.set(p.id,av); return av; }
+  _syncPlayers(dt,floorY,k){ const V=this.api.V, list=V.avatars(), seen=new Set();
+    for(const p of list){ if(!p.alive) continue; seen.add(p.id); const av=this.avs.get(p.id)||this._makeAvatar(p); const [x,z]=this._off(p);
+      const tgt=new THREE.Vector3(x,floorY,z); if(!av.init){ av.g.position.copy(tgt); av.init=true; } else av.g.position.lerp(tgt,k);
+      av.body.material.opacity=p.inv?0.2:0.5; this._label(av,p); }
+    for(const [id,av] of [...this.avs]) if(!seen.has(id)){ this.geo.remove(av.g); av.tex.dispose(); this.avs.delete(id); } }
+  _heading(){ const fw=new THREE.Vector3(); this.camera.getWorldDirection(fw); let cy=yawOf(fw); if(this.xr) cy-=this.geo.rotation.y; let h=-cy/RAD; h%=360; return h<0?h+360:h; }
 
   // ---- disparo ----
   shoot(){ if(!this.active||!this.api.useAmmo()) { if(this.active) this.api.toast('🔋 Sin munición'); return; }
-    audio.plasma(); const gw=$('arGunWrap'),fl=$('arFlash'); gw.classList.add('kick'); fl.style.opacity=1; setTimeout(()=>{ gw.classList.remove('kick'); fl.style.opacity=0; },90); this.api.reveal(3); if(navigator.vibrate) navigator.vibrate(40);
+    audio.plasma(); if(this.api.V) this.api.V.fire(this._heading()); const gw=$('arGunWrap'),fl=$('arFlash'); gw.classList.add('kick'); fl.style.opacity=1; setTimeout(()=>{ gw.classList.remove('kick'); fl.style.opacity=0; },90); this.api.reveal(3); if(navigator.vibrate) navigator.vibrate(40);
     const cam=this.xr&&this.renderer.xr.isPresenting?this.renderer.xr.getCamera():this.camera;
     const o=new THREE.Vector3(), d=new THREE.Vector3(); cam.getWorldPosition(o); cam.getWorldDirection(d); this.ray.set(o,d); this.ray.far=60;
     const hits=this.ray.intersectObjects([...this.mons.values()].filter(h=>h.visible),true); let end=o.clone().addScaledVector(d,30);
@@ -151,7 +169,8 @@ export class ARView{
     this._sync(dt,t);
     // esconderse
     let hid=false, why='';
-    if(this.xr){ const r=this._planeCover(frame); if(r===null){ if(!this.planeMsg){ this.planeMsg=true; this.api.toast('Tu celular no entrega planos: no podrás esconderte tras superficies'); } }
+    if(this.api.V){}
+    else if(this.xr){ const r=this._planeCover(frame); if(r===null){ if(!this.planeMsg){ this.planeMsg=true; this.api.toast('Tu celular no entrega planos: no podrás esconderte tras superficies'); } }
       else{ hid=r; why='tras una superficie'; if(!r) $('arStatus').textContent=this.crouch?'🧎 Agachado: busca una pared o mueble entre tú y el monstruo':''; } }
     else{ const cov=this._covered();
       if((this.holdHide||cov)&&this.stamina>0){ hid=true; why=cov?'cámara tapada':'mantenido'; this.stamina=Math.max(0,this.stamina-25*dt); } else this.stamina=Math.min(100,this.stamina+15*dt);
@@ -168,7 +187,8 @@ export class ARView{
     if(nm){ $('arDist').textContent=`👹 ${Math.round(nd)} m`;
       const dxn=(nm.lon-S.me.lon)*RAD*Math.cos(S.me.lat*RAD), dyn=(nm.lat-S.me.lat)*RAD; const tv=new THREE.Vector3(dxn,0,-dyn);
       const fw=new THREE.Vector3(); this.camera.getWorldDirection(fw); let cy=yawOf(fw); if(this.xr) cy-=this.geo.rotation.y;
-      const delta=norm(yawOf(tv)-cy); $('arArrow').style.transform=`rotate(${-delta}rad)`; $('arArrow').style.opacity=Math.abs(delta)>0.5?1:0.25; }
+      const delta=norm(yawOf(tv)-cy); $('arArrow').style.transform=`rotate(${-delta}rad)`; $('arArrow').style.opacity=Math.abs(delta)>0.5?1:0.25; } else $('arArrow').style.opacity=0;
+    if(this.api.V){ const hd=this._heading(); this.api.lastHeading=hd; this.api.V.aim(hd); }
     if(!(this.xr&&!this.renderer.xr.isPresenting)) this.renderer.render(this.scene,this.camera);
   }
 }
